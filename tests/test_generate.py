@@ -205,8 +205,10 @@ class TestWeeks(unittest.TestCase):
 class TestAssets(unittest.TestCase):
     def test_day_page_and_widget_are_assembled(self):
         c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
+        days = generate.build_lessons(c)
+        embedded = generate.build_embedded_feed(c, days, date(2026, 12, 3))
         day_html = generate.build_day_page(c)
-        widget_js, notes = generate.build_widget_script(c)
+        widget_js, notes = generate.build_widget_script(c, embedded)
         self.assertIn("var CORE", day_html)
         self.assertIn("var CORE", widget_js)
         self.assertNotIn("{{CORE}}", day_html)
@@ -214,6 +216,34 @@ class TestAssets(unittest.TestCase):
         self.assertEqual(generate.verify_assets(day_html, widget_js), [])
         if not c["meta"].get("feed_url"):
             self.assertTrue(notes, "пустой feed_url должен давать предупреждение")
+
+    def test_widget_uses_compact_feed_and_has_embedded_copy(self):
+        c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
+        days = generate.build_lessons(c)
+        embedded = generate.build_embedded_feed(c, days, date(2026, 12, 3))
+        widget_js, _ = generate.build_widget_script(c, embedded)
+
+        # виджет не должен качать полный 170-килобайтный фид
+        self.assertIn("schedule.min.json", widget_js)
+        # и должен уметь работать без сети
+        self.assertNotIn("const EMBEDDED_FEED = null", widget_js)
+        self.assertIn('"days":', widget_js.replace(" ", ""))
+
+        # встроенная копия ограничена горизонтом и не тянет лишние поля
+        self.assertLessEqual(len(embedded["days"]), 21)
+        self.assertTrue(embedded["days"])
+        for day in embedded["days"]:
+            for lesson in day["lessons"]:
+                self.assertNotIn("subject_full", lesson)
+                self.assertNotIn("note", lesson)
+                self.assertNotIn("subgroup", lesson)
+
+    def test_embedded_feed_is_compact(self):
+        c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
+        days = generate.build_lessons(c)
+        embedded = generate.build_embedded_feed(c, days, date(2026, 12, 3))
+        size = len(json.dumps(embedded, ensure_ascii=False, separators=(",", ":")))
+        self.assertLess(size, 20000, f"встроенная копия слишком большая: {size} байт")
 
     def test_preview_page_embeds_snapshot(self):
         c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
