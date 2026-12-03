@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "timezone": "Europe/Moscow",
+    "utc_offset": "+03:00",
+    "group": "К312/2",
+    "faculty": "КТПМ",
+    "calendar_name": "Пары К312/2",
+    "semester_start": "2026-09-02",
+    "semester_end": "2026-12-29",
+    "parity_anchor": "odd",
+    "my_subgroup": null,
+    "my_variant": "1",
+    "feed_url": ""
+  },
+
+  "_note_grid": "Сетка звонков с сайта: 9 пар.",
+  "grid": {
+    "1": ["08:00", "09:20"],
+    "2": ["09:30", "10:50"],
+    "3": ["11:10", "12:30"],
+    "4": ["12:40", "14:00"],
+    "5": ["14:10", "15:30"],
+    "6": ["15:40", "17:00"],
+    "7": ["17:10", "18:30"],
+    "8": ["18:40", "20:00"],
+    "9": ["20:10", "21:30"]
+  },
+
+  "subjects": {
+    "dm":       { "name": "Дискретная математика", "short": "Дискретная мат." },
+    "matan":    { "name": "Математический анализ", "short": "Матан" },
+    "algebra":  { "name": "Алгебра и аналитическая геометрия", "short": "Алгебра и анг." },
+    "prog":     { "name": "Программирование", "short": "Программирование" },
+    "vved":     { "name": "Введение в специальность", "short": "Введение в спец." },
+    "fizra":    { "name": "Физическая культура и спорт", "short": "Физкультура" },
+    "fizra_el": { "name": "Элективные дисциплины по физической культуре", "short": "Физра (эл.)" },
+    "osrg":     { "name": "Основы российской государственности", "short": "Основы рос. гос." },
+    "english":  { "name": "Иностранный язык", "short": "Иностранный язык" }
+  },
+
+  "_note_variants": "Пара, у которой в расписании две записи одновременно (вар. 1 — верхняя, вар. 2 — нижняя). Какую показывать — задаёт meta.my_variant.",
+  "weekdays": {
+    "mon": [],
+
+    "tue": [
+      { "n": 1, "subject": "dm", "type": "лекция", "room": "131", "teacher": "Костенко К.И." },
+      { "n": 2, "subject": "matan", "type": "лекция", "room": "131", "teacher": "Чубырь Н.О." },
+      { "n": 3, "subject": "algebra", "type": "практика", "room": "100С", "teacher": "Кобыльская Н.Ю." }
+    ],
+
+    "wed": [
+      { "n": 2, "subject": "prog", "type": "практика", "room": "105", "teacher": "Макеева Е.Е." },
+      { "n": 3, "subject": "algebra", "type": "лекция", "room": "131", "teacher": "Пелипенко Е.Ю." },
+      { "n": 4, "subject": "dm", "type": "практика", "room": "147", "teacher": "Костенко К.И." },
+      { "n": 5, "subject": "fizra_el", "type": "лекция", "variant": "1" },
+      { "n": 5, "subject": "fizra", "type": "лекция", "variant": "2" }
+    ],
+
+    "thu": [
+      { "n": 1, "subject": "matan", "type": "лаборатория", "room": "149", "teacher": "Савин В.Н." },
+      { "n": 2, "subject": "vved", "type": "лаборатория", "room": "1076", "teacher": "Акиньшина В.А." },
+      { "n": 3, "subject": "algebra", "type": "лекция", "room": "131", "teacher": "Пелипенко Е.Ю.", "variant": "1" },
+      { "n": 3, "subject": "vved", "type": "лекция", "room": "131", "teacher": "Коваленко А.В.", "variant": "2" },
+      { "n": 4, "subject": "prog", "type": "лекция", "room": "131", "teacher": "Добровольская Н.Ю." }
+    ],
+
+    "fri": [
+      { "n": 1, "subject": "prog", "type": "лекция", "room": "131", "teacher": "Добровольская Н.Ю.", "variant": "1" },
+      { "n": 1, "subject": "osrg", "type": "лекция", "room": "131", "teacher": "Капшук А.Ю.", "variant": "2" },
+      { "n": 2, "subject": "dm", "type": "лекция", "room": "131", "teacher": "Костенко К.И.", "variant": "1" },
+      { "n": 2, "subject": "matan", "type": "лекция", "room": "131", "teacher": "Чубырь Н.О.", "variant": "2" },
+      { "n": 3, "subject": "prog", "type": "практика", "room": "106а", "teacher": "Макеева Е.Е." },
+      { "n": 4, "subject": "algebra", "type": "практика", "room": "133", "teacher": "Кобыльская Н.Ю." }
+    ],
+
+    "sat": [
+      { "n": 3, "subject": "matan", "type": "лаборатория", "room": "149", "teacher": "Савин В.Н." },
+      { "n": 4, "subject": "osrg", "type": "практика", "room": "150", "teacher": "Безрученко Д.А." },
+      { "n": 5, "subject": "english", "type": "практика", "teacher": "Семерджиди В.Н." }
+    ],
+
+    "sun": []
+  },
+
+  "replacements": [],
+  "cancellations": [],
+  "holidays": ["2026-11-04"]
+}

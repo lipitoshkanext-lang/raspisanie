@@ -1,0 +1,63 @@
+name: Обновить расписание
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "config/**"
+      - "src/**"
+      - "tests/**"
+      - ".github/workflows/update.yml"
+  schedule:
+    # 21:05 UTC = 00:05 МСК — пересборка на новый день
+    - cron: "5 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Тесты сборки
+        run: python -m unittest discover -s tests -v
+
+      - name: Сгенерировать фид и страницы
+        run: python src/generate.py --check
+
+      - name: Проверить виджет (мок Scriptable)
+        run: node tests/widget_smoke.js
+
+      - name: Показать превью в логе
+        run: cat public/preview.txt
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

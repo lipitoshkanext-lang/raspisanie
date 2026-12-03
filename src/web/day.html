@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d1017">
+<title>Пары · {{GROUP}}</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0d1017;
+    --card: rgba(28, 32, 44, .82);
+    --line: rgba(255, 255, 255, .07);
+    --text: #f2f4f8;
+    --muted: #8b93a7;
+    --accent: #0a84ff;
+    --accent-soft: #6cb2ff;
+    --warn: #ffb340;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh;
+    padding: max(16px, env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+    font: 15px/1.4 -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(120% 80% at 50% 0%, #1b1f2a 0%, #0d1017 55%);
+    color: var(--text);
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .wrap { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
+
+  header { display: flex; flex-direction: column; gap: 2px; padding: 4px 2px; }
+  .day { font-size: 26px; font-weight: 800; letter-spacing: -.3px; }
+  .sub { font-size: 13px; color: var(--muted); }
+
+  .now {
+    border-radius: 20px; padding: 16px;
+    background: linear-gradient(135deg, rgba(10, 132, 255, .22), rgba(28, 32, 44, .9));
+    border: 1px solid rgba(10, 132, 255, .45);
+  }
+  .now.idle { background: var(--card); border-color: var(--line); }
+  .now .label { font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: var(--accent-soft); font-weight: 700; }
+  .now.idle .label { color: var(--muted); }
+  .now .title { font-size: 21px; font-weight: 800; margin: 6px 0 2px; }
+  .now .meta { font-size: 13px; color: var(--muted); }
+  .now .left { margin-top: 10px; font-size: 13px; color: var(--accent-soft); font-variant-numeric: tabular-nums; }
+  .bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .12); margin-top: 10px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .6s ease; }
+
+  .card { border-radius: 20px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+  .card > .head { padding: 12px 16px 8px; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+
+  .row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row.past { opacity: .45; }
+  .row.current { background: rgba(10, 132, 255, .1); box-shadow: inset 3px 0 0 var(--accent); }
+  .num {
+    width: 26px; height: 26px; flex: 0 0 26px; border-radius: 8px; display: grid; place-items: center;
+    background: rgba(10, 132, 255, .18); color: var(--accent-soft); font-size: 12.5px; font-weight: 800;
+  }
+  .row.current .num { background: var(--accent); color: #fff; }
+  .body { flex: 1; min-width: 0; }
+  .subject { font-weight: 650; font-size: 15.5px; }
+  .meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .time { font-size: 12.5px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .row.current .time { color: var(--accent-soft); }
+  .badge {
+    display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px;
+    font-size: 10px; font-weight: 800; background: rgba(255, 159, 10, .18); color: var(--warn);
+    vertical-align: 1px;
+  }
+  .badge.live { background: rgba(10, 132, 255, .22); color: var(--accent-soft); }
+  .alt { font-size: 11.5px; color: var(--muted); margin-top: 4px; opacity: .8; }
+  .empty { padding: 22px 16px; color: var(--muted); font-size: 14px; text-align: center; }
+
+  nav { display: flex; gap: 8px; }
+  nav button {
+    flex: 1; padding: 11px 8px; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 13.5px; font-weight: 600;
+    font-family: inherit; cursor: pointer;
+  }
+  nav button:active { background: rgba(10, 132, 255, .18); }
+  nav button.primary { border-color: rgba(10, 132, 255, .45); color: var(--accent-soft); }
+  nav button:disabled { opacity: .35; }
+
+  footer { text-align: center; font-size: 11px; color: var(--muted); padding-bottom: 8px; }
+  footer a { color: var(--muted); }
+  .skeleton { height: 120px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .5; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="day" id="day">Загрузка…</div>
+    <div class="sub" id="sub">группа {{GROUP}}</div>
+  </header>
+
+  <div id="now" class="now idle" hidden>
+    <div class="label" id="now-label">Сейчас</div>
+    <div class="title" id="now-title"></div>
+    <div class="meta" id="now-meta"></div>
+    <div class="left" id="now-left"></div>
+    <div class="bar" id="now-bar" hidden><i style="width:0%"></i></div>
+  </div>
+
+  <div class="card" id="card"><div class="skeleton"></div></div>
+
+  <nav>
+    <button id="prev">← Вчера</button>
+    <button id="today" class="primary">Сегодня</button>
+    <button id="next">Завтра →</button>
+  </nav>
+
+  <footer>
+    <span id="updated"></span> · <a href="#" id="reload">обновить</a>
+  </footer>
+</div>
+
+<script>
+/*{{CORE}}*/
+
+var DATA = null;
+var OFFSET_DAYS = 0;
+
+function $(id) { return document.getElementById(id); }
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function currentKey() {
+  var base = DEBUG ? DEBUG.key : CORE.nowParts((DATA && DATA.meta && DATA.meta.utc_offset) || '+03:00').key;
+  return OFFSET_DAYS === 0 ? base : CORE.shiftKey(base, OFFSET_DAYS);
+}
+
+/** ?t=11:20&d=2026-12-03 — посмотреть страницу «в это время» (для отладки). */
+var DEBUG = (function () {
+  var q = {};
+  (location.search || '').replace(/^\?/, '').split('&').forEach(function (pair) {
+    if (!pair) return;
+    var kv = pair.split('=');
+    q[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || '');
+  });
+  if (!q.t && !q.d) return null;
+  var base = CORE.nowParts('+03:00');
+  var key = q.d || base.key;
+  var p = CORE.parseKey(key);
+  var minutes = base.minutes;
+  if (q.t) {
+    var hm = q.t.split(':');
+    minutes = parseInt(hm[0], 10) * 60 + parseInt(hm[1] || 0, 10);
+  }
+  return { key: key, minutes: minutes, wd: p.wd, d: p.d, mo: p.mo, y: p.y };
+})();
+
+function render() {
+  if (!DATA) return;
+
+  var now = DEBUG || CORE.nowParts((DATA.meta && DATA.meta.utc_offset) || '+03:00');
+  var key = currentKey();
+  var state = CORE.build(DATA, { now: now, date: key });
+  var parts = state.parts;
+
+  $('day').textContent = CORE.dayTitleFull(parts);
+  var weekBit = state.day && state.day.week_no ? ' · неделя ' + state.day.week_no : '';
+  $('sub').textContent = 'группа ' + (state.group || '') + weekBit +
+    (OFFSET_DAYS === 0 ? '' : ' · ' + (OFFSET_DAYS < 0 ? 'прошлый день' : 'следующий день'));
+
+  // — карточка «сейчас»
+  var nowBox = $('now');
+  var showNow = OFFSET_DAYS === 0;
+  nowBox.hidden = !showNow;
+  if (showNow) {
+    nowBox.className = 'now' + (state.current ? '' : ' idle');
+    var bar = $('now-bar');
+    if (state.current) {
+      $('now-label').textContent = 'Идёт сейчас';
+      $('now-title').textContent = state.current.n + ' пара · ' + state.current.subject;
+      $('now-meta').textContent = [state.current.start + '–' + state.current.end,
+        state.current.type, state.current.room ? 'ауд. ' + state.current.room : '',
+        state.current.teacher].filter(Boolean).join(' · ');
+      $('now-left').textContent = 'осталось ' + CORE.duration(state.minutesLeft) + ' (до ' + state.current.end + ')';
+      bar.hidden = false;
+      bar.firstElementChild.style.width = Math.round(state.progress * 100) + '%';
+    } else if (state.next) {
+      $('now-label').textContent = 'Перерыв';
+      $('now-title').textContent = 'Далее ' + state.next.n + ' пара · ' + state.next.subject;
+      $('now-meta').textContent = 'в ' + state.next.start + ' · ауд. ' + (state.next.room || '—');
+      $('now-left').textContent = 'через ' + CORE.duration(state.minutesToNext);
+      bar.hidden = true;
+    } else {
+      $('now-label').textContent = 'Свободно';
+      $('now-title').textContent = 'На сегодня всё';
+      $('now-meta').textContent = state.lessons.length ? 'пар больше не будет' : 'пар нет';
+      $('now-left').textContent = '';
+      bar.hidden = true;
+    }
+  }
+
+  // — список пар
+  var card = $('card');
+  var lessons = state.lessons;
+  if (!lessons.length) {
+    card.innerHTML = '<div class="empty">Пар нет</div>';
+  } else {
+    var html = '<div class="head">' + lessons.length + ' ' +
+      CORE.plural(lessons.length, 'пара', 'пары', 'пар') + '</div>';
+    for (var i = 0; i < lessons.length; i++) {
+      var l = lessons[i];
+      var isCurrent = !!state.current && state.current.n === l.n && state.current.start === l.start;
+      var isPast = !isCurrent && CORE.parseHM(l.end) <= now.minutes && OFFSET_DAYS <= 0;
+      var cls = 'row' + (isCurrent ? ' current' : isPast ? ' past' : '');
+      var badges = (l.flags || []).map(function (f) {
+        return '<span class="badge">' + esc(f) + '</span>';
+      }).join('');
+      if (isCurrent) badges += '<span class="badge live">сейчас</span>';
+
+      var meta = [l.type, l.room ? 'ауд. ' + l.room : '', l.teacher].filter(Boolean).join(' · ');
+
+      var alt = '';
+      var alts = (state.alternatives || []).filter(function (a) { return a.n === l.n; });
+      if (alts.length) {
+        alt = '<div class="alt">или: ' + alts.map(function (a) {
+          return esc(a.subject) + (a.teacher ? ' (' + esc(a.teacher) + ')' : '');
+        }).join(', ') + '</div>';
+      }
+
+      html += '<div class="' + cls + '">' +
+        '<div class="num">' + l.n + '</div>' +
+        '<div class="body">' +
+          '<div class="subject">' + esc(l.subject) + badges + '</div>' +
+          '<div class="meta">' + esc(meta) + '</div>' + alt +
+        '</div>' +
+        '<div class="time">' + l.start + '<br>' + l.end + '</div>' +
+      '</div>';
+    }
+    card.innerHTML = html;
+  }
+
+  $('prev').textContent = '← ' + CORE.WEEKDAYS[CORE.parseKey(CORE.shiftKey(key, -1)).wd];
+  $('next').textContent = CORE.WEEKDAYS[CORE.parseKey(CORE.shiftKey(key, 1)).wd] + ' →';
+  $('today').disabled = OFFSET_DAYS === 0;
+
+  var stamp = new Date();
+  $('updated').textContent = 'обновлено ' + CORE.pad2(stamp.getHours()) + ':' +
+    CORE.pad2(stamp.getMinutes()) + ':' + CORE.pad2(stamp.getSeconds());
+}
+
+function load() {
+  fetch('schedule.json', { cache: 'no-store' })
+    .then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(function (d) {
+      DATA = d;
+      render();
+    })
+    .catch(function (e) {
+      $('card').innerHTML = '<div class="empty">Не удалось загрузить расписание<br>' +
+        '<span style="font-size:12px">' + esc(e.message) + '</span></div>';
+      $('day').textContent = 'Ошибка';
+    });
+}
+
+$('prev').onclick = function () { OFFSET_DAYS -= 1; render(); };
+$('next').onclick = function () { OFFSET_DAYS += 1; render(); };
+$('today').onclick = function () { OFFSET_DAYS = 0; render(); };
+$('reload').onclick = function (e) { e.preventDefault(); load(); };
+
+load();
+setInterval(render, 20000);
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) { if (DATA) render(); else load(); }
+});
+</script>
+</body>
+</html>

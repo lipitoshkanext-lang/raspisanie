@@ -1,0 +1,8 @@
+# Единые переводы строк: в репозитории LF, чтобы тесты на ubuntu не спотыкались.
+* text=auto eol=lf
+
+# Календарь по RFC 5545 обязан быть в CRLF — не конвертировать.
+*.ics text eol=crlf
+
+*.png binary
+*.jpg binary

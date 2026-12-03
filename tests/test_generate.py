@@ -1,0 +1,246 @@
+"""Проверки генератора: python -m unittest discover -s tests -v"""
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+import generate  # noqa: E402
+
+
+def cfg(**over) -> dict:
+    base = {
+        "meta": {
+            "timezone": "Europe/Moscow",
+            "calendar_name": "Пары",
+            "semester_start": "2026-08-31",
+            "semester_end": "2026-09-13",
+            "parity_anchor": "odd",
+            "my_subgroup": "1",
+        },
+        "grid": {"1": ["10:00", "10:50"], "2": ["11:40", "12:30"]},
+        "subjects": {"m": {"name": "Математический анализ", "short": "Матан"}},
+        "weekdays": {"thu": [{"n": 2, "subject": "m", "room": "410"}]},
+        "replacements": [],
+        "cancellations": [],
+        "holidays": [],
+    }
+    base.update(over)
+    return base
+
+
+class TestParity(unittest.TestCase):
+    def test_odd_week_has_lesson_even_does_not(self):
+        c = cfg()
+        c["weekdays"]["thu"][0]["parity"] = "odd"
+        days = {d["date"]: d for d in generate.build_lessons(c)}
+        self.assertIn(date(2026, 9, 3), days)       # неделя 1 — числитель
+        self.assertNotIn(date(2026, 9, 10), days)   # неделя 2 — знаменатель
+
+    def test_even_parity(self):
+        c = cfg()
+        c["weekdays"]["thu"][0]["parity"] = "even"
+        days = {d["date"]: d for d in generate.build_lessons(c)}
+        self.assertNotIn(date(2026, 9, 3), days)
+        self.assertIn(date(2026, 9, 10), days)
+
+    def test_anchor_even_flips_weeks(self):
+        c = cfg()
+        c["meta"]["parity_anchor"] = "even"
+        c["weekdays"]["thu"][0]["parity"] = "odd"
+        days = {d["date"]: d for d in generate.build_lessons(c)}
+        self.assertNotIn(date(2026, 9, 3), days)
+        self.assertIn(date(2026, 9, 10), days)
+
+
+class TestFilters(unittest.TestCase):
+    def test_subgroup_filter(self):
+        c = cfg()
+        c["weekdays"]["thu"].append({"n": 1, "subject": "m", "subgroups": ["2"]})
+        lessons = generate.build_lessons(c)[0]["lessons"]
+        self.assertEqual([ls["n"] for ls in lessons], [2])
+
+    def test_cancellation_removes_lesson(self):
+        c = cfg()
+        c["cancellations"] = [{"date": "2026-09-03", "n": 2}]
+        days = {d["date"]: d for d in generate.build_lessons(c)}
+        self.assertNotIn(date(2026, 9, 3), days)
+
+    def test_holiday_is_empty(self):
+        c = cfg()
+        c["holidays"] = ["2026-09-03"]
+        days = {d["date"]: d for d in generate.build_lessons(c)}
+        self.assertNotIn(date(2026, 9, 3), days)
+
+    def test_sunday_never_has_lessons(self):
+        c = cfg()
+        c["weekdays"]["sun"] = [{"n": 2, "subject": "m"}]
+        days = generate.build_lessons(c)
+        self.assertFalse([d for d in days if d["date"].weekday() == 6])
+
+
+class TestReplacement(unittest.TestCase):
+    def test_replacement_overrides_room_and_marks_flag(self):
+        c = cfg()
+        c["replacements"] = [{"date": "2026-09-03", "n": 2, "room": "401", "start": "12:00"}]
+        day = generate.build_lessons(c)[0]
+        ls = day["lessons"][0]
+        self.assertEqual(ls["room"], "401")
+        self.assertEqual(ls["start"], "12:00")
+        self.assertIn("замена", ls["flags"])
+
+    def test_replacement_can_add_lesson_to_empty_day(self):
+        c = cfg()
+        c["replacements"] = [{"date": "2026-09-04", "n": 1, "subject": "m", "room": "202"}]
+        days = {d["date"]: d for d in generate.build_lessons(c)}
+        self.assertEqual(len(days[date(2026, 9, 4)]["lessons"]), 1)
+
+    def test_cancellation_wins_over_replacement(self):
+        c = cfg()
+        c["replacements"] = [{"date": "2026-09-03", "n": 2, "room": "401"}]
+        c["cancellations"] = [{"date": "2026-09-03", "n": 2}]
+        days = {d["date"]: d for d in generate.build_lessons(c)}
+        self.assertNotIn(date(2026, 9, 3), days)
+
+
+class TestIcs(unittest.TestCase):
+    def render(self, c=None) -> str:
+        c = c or cfg()
+        days = generate.build_lessons(c)
+        return generate.render_ics(c, days, "20260901T000000Z")
+
+    def test_no_problems(self):
+        self.assertEqual(generate.verify(self.render()), [])
+
+    def test_crlf_only(self):
+        raw = self.render().encode("utf-8")
+        self.assertEqual(raw.count(b"\n"), raw.count(b"\r\n"))
+
+    def test_escaping(self):
+        c = cfg()
+        c["subjects"]["m"]["short"] = "Матан, часть 2; спец"
+        ics = self.render(c)
+        self.assertIn("Матан\\, часть 2\\; спец", ics)
+
+    def test_timezone_defined(self):
+        ics = self.render()
+        self.assertIn("BEGIN:VTIMEZONE", ics)
+        self.assertIn("TZID:Europe/Moscow", ics)
+        self.assertNotIn("TZID:Europe/Moscow:2026", ics)
+
+    def test_stable_uids(self):
+        ics = self.render()
+        self.assertIn("UID:20260903-2@raspisaniee", ics)
+
+    def test_line_folding_utf8(self):
+        c = cfg()
+        c["subjects"]["m"]["short"] = "Очень длинное название предмета для проверки свёртки строк"
+        ics = self.render(c)
+        self.assertEqual(generate.verify(ics), [])
+        self.assertIn("\r\n ", ics)
+
+
+class TestVariants(unittest.TestCase):
+    def test_two_variants_on_same_slot_both_kept(self):
+        c = cfg()
+        c["weekdays"]["thu"] = [
+            {"n": 2, "subject": "m", "room": "410", "variant": "1"},
+            {"n": 2, "subject": "m", "room": "411", "variant": "2"},
+        ]
+        lessons = generate.build_lessons(c)[0]["lessons"]
+        self.assertEqual([ls["room"] for ls in lessons], ["410", "411"])
+
+    def test_duplicate_slot_without_variant_is_error(self):
+        c = cfg()
+        c["weekdays"]["thu"] = [
+            {"n": 2, "subject": "m", "room": "410"},
+            {"n": 2, "subject": "m", "room": "411"},
+        ]
+        with self.assertRaises(ValueError):
+            generate.build_lessons(c)
+
+    def test_ics_keeps_only_selected_variant(self):
+        c = cfg()
+        c["meta"]["my_variant"] = "1"
+        c["weekdays"]["thu"] = [
+            {"n": 2, "subject": "m", "room": "410", "variant": "1"},
+            {"n": 2, "subject": "m", "room": "411", "variant": "2"},
+        ]
+        days = generate.build_lessons(c)
+        ics = generate.render_ics(c, days, "20260901T000000Z")
+        self.assertIn("ауд. 410", ics)
+        self.assertNotIn("ауд. 411", ics)
+        self.assertEqual(ics.count("BEGIN:VEVENT"), 2)  # по одному на каждую неделю семестра
+
+    def test_ics_uid_includes_variant(self):
+        c = cfg()
+        c["meta"]["my_variant"] = "all"
+        c["weekdays"]["thu"] = [
+            {"n": 2, "subject": "m", "variant": "1"},
+            {"n": 2, "subject": "m", "variant": "2"},
+        ]
+        days = generate.build_lessons(c)
+        ics = generate.render_ics(c, days, "20260901T000000Z")
+        self.assertIn("UID:20260903-2-v1@raspisaniee", ics)
+        self.assertIn("UID:20260903-2-v2@raspisaniee", ics)
+        self.assertEqual(generate.verify(ics), [])
+
+
+class TestWeeks(unittest.TestCase):
+    def test_week_numbering_starts_from_monday_of_start_week(self):
+        c = cfg()
+        c["meta"]["semester_start"] = "2026-09-02"  # среда
+        c["meta"]["semester_end"] = "2026-09-16"
+        days = {d["date"]: d for d in generate.build_lessons(c)}
+        # 3 сентября — та же неделя, что и 2 сентября => неделя 1
+        self.assertEqual(days[date(2026, 9, 3)]["week_no"], 1)
+        self.assertEqual(days[date(2026, 9, 10)]["week_no"], 2)
+
+
+class TestAssets(unittest.TestCase):
+    def test_day_page_and_widget_are_assembled(self):
+        c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
+        day_html = generate.build_day_page(c)
+        widget_js, notes = generate.build_widget_script(c)
+        self.assertIn("var CORE", day_html)
+        self.assertIn("var CORE", widget_js)
+        self.assertNotIn("{{CORE}}", day_html)
+        self.assertNotIn("{{CORE}}", widget_js)
+        self.assertEqual(generate.verify_assets(day_html, widget_js), [])
+        if not c["meta"].get("feed_url"):
+            self.assertTrue(notes, "пустой feed_url должен давать предупреждение")
+
+    def test_preview_page_embeds_snapshot(self):
+        c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
+        days = generate.build_lessons(c)
+        page = generate.build_preview_page(c, days, date(2026, 12, 3))
+        self.assertIn("var DATA =", page)
+        self.assertNotIn("{{DATA}}", page)
+        self.assertIn("var CORE", page)
+
+
+class TestShippedConfig(unittest.TestCase):
+    def test_real_config_generates_clean_ics(self):
+        c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
+        days = generate.build_lessons(c)
+        self.assertTrue(days)
+        ics = generate.render_ics(c, days, "20260901T000000Z")
+        self.assertEqual(generate.verify(ics), [])
+        self.assertGreater(ics.count("BEGIN:VEVENT"), 0)
+
+    def test_grid_covers_all_lesson_numbers(self):
+        c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
+        grid = {int(k) for k in c["grid"]}
+        for day, lessons in c["weekdays"].items():
+            for ls in lessons:
+                self.assertIn(ls["n"], grid, f"{day}: пары {ls['n']} нет в сетке")
+                self.assertIn(ls["subject"], c["subjects"], f"{day}: неизвестный предмет")
+
+
+if __name__ == "__main__":
+    unittest.main()
