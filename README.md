@@ -32,23 +32,27 @@ config/schedule.json ──► src/generate.py ──► public/schedule.json  (
 python src/generate.py --check
 ```
 
-### 2. Выложить `public/` в интернет
+### 2. Включить GitHub Pages
 
-Любой статичный хостинг: GitHub Pages, Cloudflare Pages, Netlify. Для GitHub Pages
-workflow уже готов — запушь репозиторий и включи Settings → Pages → Source: **GitHub Actions**.
+Репозиторий уже создан, workflow лежит в `.github/workflows/update.yml`. Осталось разрешить деплой:
 
-Получится адрес вида `https://<user>.github.io/<repo>/`.
+**Settings → Pages → Build and deployment → Source: GitHub Actions.**
 
-### 3. Вписать адрес фида и пересобрать
+После этого: **Actions → «Обновить расписание» → Re-run all jobs**. Сборка уже проходит,
+падал только деплой — именно потому, что Pages не был включён.
+
+Адрес сайта: `https://lipitoshkanext-lang.github.io/raspisanie/`
+
+### 3. Адрес фида уже прописан
+
+В [config/schedule.json](config/schedule.json) стоит:
 
 ```jsonc
-// config/schedule.json
-"meta": { "feed_url": "https://<user>.github.io/<repo>/schedule.json" }
+"meta": { "feed_url": "https://lipitoshkanext-lang.github.io/raspisanie/schedule.json" }
 ```
 
-```powershell
-python src/generate.py
-```
+Менять не нужно. Если переименуешь репозиторий — поправь здесь и пересобери:
+`python src/generate.py`.
 
 ### 4. Поставить Scriptable и скрипт
 
@@ -147,7 +151,12 @@ python scripts/serve.py
 Тот же конфиг даёт `schedule.ics`. Если хочется дублировать пары в штатном Календаре:
 
 Настройки → Календарь → Учётные записи → Добавить → Другое → **Подписаться на календарь** →
-ссылка на `schedule.ics` → **Обновление: каждые 15 минут**.
+`https://lipitoshkanext-lang.github.io/raspisanie/schedule.ics` → **Обновление: каждые 15 минут**.
+
+⚠️ GitHub Pages отдаёт `.ics` с `Content-Type: application/octet-stream`, и iOS может отказаться
+подписываться. Если так — используй воркер [worker/worker.js](worker/worker.js) как прокси
+(он выставляет `text/calendar`), либо возьми Cloudflare Pages: файл [public/_headers](public/_headers)
+там применяется автоматически. Для самого виджета это не важно — он читает JSON.
 
 ## Чего ждать не стоит
 
