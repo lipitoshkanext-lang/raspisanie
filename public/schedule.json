@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-03T18:40:06+00:00",
+  "generated_at": "2026-12-03T22:39:44+00:00",
   "meta": {
     "timezone": "Europe/Moscow",
     "utc_offset": "+03:00",
@@ -9,7 +9,7 @@
     "semester_start": "2026-09-02",
     "semester_end": "2026-12-29"
   },
-  "today": "2026-12-03",
+  "today": "2026-12-04",
   "days": [
     {
       "date": "2026-09-02",

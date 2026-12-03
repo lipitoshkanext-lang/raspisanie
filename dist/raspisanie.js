@@ -2,7 +2,8 @@
  * Виджет «Пары» для Scriptable (iPhone, без Mac и без Xcode).
  *
  * Что делает:
- *   1. Тянет schedule.json с твоего фида (или берёт копию из кеша, если сети нет).
+ *   1. Берёт данные: сеть (короткий таймаут) -> локальный кеш -> встроенная копия.
+ *      Поэтому виджет рисует пары даже без интернета и никогда не висит чёрным.
  *   2. Сам считает по текущему времени, какая пара идёт сейчас и сколько до конца.
  *   3. Просит iOS перерисовать себя ровно на границе пары (refreshAfterDate).
  *   4. По нажатию открывает полное расписание на сегодня (day.html).
@@ -263,9 +264,13 @@ var CORE = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
 
 
-const FEED_URL = "https://lipitoshkanext-lang.github.io/raspisanie/schedule.json";
+const FEED_URL = "https://lipitoshkanext-lang.github.io/raspisanie/schedule.min.json";
 const DAY_PAGE = "https://lipitoshkanext-lang.github.io/raspisanie/day.html";
 const CACHE_FILE = "raspisanie-cache.json";
+
+/* Встроенная копия расписания на момент сборки: страховка, если сети нет.
+   Обновляется командой python src/generate.py. */
+const EMBEDDED_FEED = {"generated_at":"2026-12-03T22:39:44+00:00","meta":{"timezone":"Europe/Moscow","utc_offset":"+03:00","group":"К312/2","my_variant":"1"},"today":"2026-12-04","days":[{"date":"2026-12-04","week_no":14,"parity":"even","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Программирование","type":"лекция","room":"131","teacher":"Добровольская Н.Ю.","variant":"1"},{"n":1,"start":"08:00","end":"09:20","subject":"Основы рос. гос.","type":"лекция","room":"131","teacher":"Капшук А.Ю.","variant":"2"},{"n":2,"start":"09:30","end":"10:50","subject":"Дискретная мат.","type":"лекция","room":"131","teacher":"Костенко К.И.","variant":"1"},{"n":2,"start":"09:30","end":"10:50","subject":"Матан","type":"лекция","room":"131","teacher":"Чубырь Н.О.","variant":"2"},{"n":3,"start":"11:10","end":"12:30","subject":"Программирование","type":"практика","room":"106а","teacher":"Макеева Е.Е."},{"n":4,"start":"12:40","end":"14:00","subject":"Алгебра и анг.","type":"практика","room":"133","teacher":"Кобыльская Н.Ю."}]},{"date":"2026-12-05","week_no":14,"parity":"even","lessons":[{"n":3,"start":"11:10","end":"12:30","subject":"Матан","type":"лаборатория","room":"149","teacher":"Савин В.Н."},{"n":4,"start":"12:40","end":"14:00","subject":"Основы рос. гос.","type":"практика","room":"150","teacher":"Безрученко Д.А."},{"n":5,"start":"14:10","end":"15:30","subject":"Иностранный язык","type":"практика","teacher":"Семерджиди В.Н."}]},{"date":"2026-12-08","week_no":15,"parity":"odd","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Дискретная мат.","type":"лекция","room":"131","teacher":"Костенко К.И."},{"n":2,"start":"09:30","end":"10:50","subject":"Матан","type":"лекция","room":"131","teacher":"Чубырь Н.О."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"практика","room":"100С","teacher":"Кобыльская Н.Ю."}]},{"date":"2026-12-09","week_no":15,"parity":"odd","lessons":[{"n":2,"start":"09:30","end":"10:50","subject":"Программирование","type":"практика","room":"105","teacher":"Макеева Е.Е."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"лекция","room":"131","teacher":"Пелипенко Е.Ю."},{"n":4,"start":"12:40","end":"14:00","subject":"Дискретная мат.","type":"практика","room":"147","teacher":"Костенко К.И."},{"n":5,"start":"14:10","end":"15:30","subject":"Физра (эл.)","type":"лекция","variant":"1"},{"n":5,"start":"14:10","end":"15:30","subject":"Физкультура","type":"лекция","variant":"2"}]},{"date":"2026-12-10","week_no":15,"parity":"odd","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Матан","type":"лаборатория","room":"149","teacher":"Савин В.Н."},{"n":2,"start":"09:30","end":"10:50","subject":"Введение в спец.","type":"лаборатория","room":"1076","teacher":"Акиньшина В.А."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"лекция","room":"131","teacher":"Пелипенко Е.Ю.","variant":"1"},{"n":3,"start":"11:10","end":"12:30","subject":"Введение в спец.","type":"лекция","room":"131","teacher":"Коваленко А.В.","variant":"2"},{"n":4,"start":"12:40","end":"14:00","subject":"Программирование","type":"лекция","room":"131","teacher":"Добровольская Н.Ю."}]},{"date":"2026-12-11","week_no":15,"parity":"odd","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Программирование","type":"лекция","room":"131","teacher":"Добровольская Н.Ю.","variant":"1"},{"n":1,"start":"08:00","end":"09:20","subject":"Основы рос. гос.","type":"лекция","room":"131","teacher":"Капшук А.Ю.","variant":"2"},{"n":2,"start":"09:30","end":"10:50","subject":"Дискретная мат.","type":"лекция","room":"131","teacher":"Костенко К.И.","variant":"1"},{"n":2,"start":"09:30","end":"10:50","subject":"Матан","type":"лекция","room":"131","teacher":"Чубырь Н.О.","variant":"2"},{"n":3,"start":"11:10","end":"12:30","subject":"Программирование","type":"практика","room":"106а","teacher":"Макеева Е.Е."},{"n":4,"start":"12:40","end":"14:00","subject":"Алгебра и анг.","type":"практика","room":"133","teacher":"Кобыльская Н.Ю."}]},{"date":"2026-12-12","week_no":15,"parity":"odd","lessons":[{"n":3,"start":"11:10","end":"12:30","subject":"Матан","type":"лаборатория","room":"149","teacher":"Савин В.Н."},{"n":4,"start":"12:40","end":"14:00","subject":"Основы рос. гос.","type":"практика","room":"150","teacher":"Безрученко Д.А."},{"n":5,"start":"14:10","end":"15:30","subject":"Иностранный язык","type":"практика","teacher":"Семерджиди В.Н."}]},{"date":"2026-12-15","week_no":16,"parity":"even","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Дискретная мат.","type":"лекция","room":"131","teacher":"Костенко К.И."},{"n":2,"start":"09:30","end":"10:50","subject":"Матан","type":"лекция","room":"131","teacher":"Чубырь Н.О."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"практика","room":"100С","teacher":"Кобыльская Н.Ю."}]},{"date":"2026-12-16","week_no":16,"parity":"even","lessons":[{"n":2,"start":"09:30","end":"10:50","subject":"Программирование","type":"практика","room":"105","teacher":"Макеева Е.Е."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"лекция","room":"131","teacher":"Пелипенко Е.Ю."},{"n":4,"start":"12:40","end":"14:00","subject":"Дискретная мат.","type":"практика","room":"147","teacher":"Костенко К.И."},{"n":5,"start":"14:10","end":"15:30","subject":"Физра (эл.)","type":"лекция","variant":"1"},{"n":5,"start":"14:10","end":"15:30","subject":"Физкультура","type":"лекция","variant":"2"}]},{"date":"2026-12-17","week_no":16,"parity":"even","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Матан","type":"лаборатория","room":"149","teacher":"Савин В.Н."},{"n":2,"start":"09:30","end":"10:50","subject":"Введение в спец.","type":"лаборатория","room":"1076","teacher":"Акиньшина В.А."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"лекция","room":"131","teacher":"Пелипенко Е.Ю.","variant":"1"},{"n":3,"start":"11:10","end":"12:30","subject":"Введение в спец.","type":"лекция","room":"131","teacher":"Коваленко А.В.","variant":"2"},{"n":4,"start":"12:40","end":"14:00","subject":"Программирование","type":"лекция","room":"131","teacher":"Добровольская Н.Ю."}]},{"date":"2026-12-18","week_no":16,"parity":"even","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Программирование","type":"лекция","room":"131","teacher":"Добровольская Н.Ю.","variant":"1"},{"n":1,"start":"08:00","end":"09:20","subject":"Основы рос. гос.","type":"лекция","room":"131","teacher":"Капшук А.Ю.","variant":"2"},{"n":2,"start":"09:30","end":"10:50","subject":"Дискретная мат.","type":"лекция","room":"131","teacher":"Костенко К.И.","variant":"1"},{"n":2,"start":"09:30","end":"10:50","subject":"Матан","type":"лекция","room":"131","teacher":"Чубырь Н.О.","variant":"2"},{"n":3,"start":"11:10","end":"12:30","subject":"Программирование","type":"практика","room":"106а","teacher":"Макеева Е.Е."},{"n":4,"start":"12:40","end":"14:00","subject":"Алгебра и анг.","type":"практика","room":"133","teacher":"Кобыльская Н.Ю."}]},{"date":"2026-12-19","week_no":16,"parity":"even","lessons":[{"n":3,"start":"11:10","end":"12:30","subject":"Матан","type":"лаборатория","room":"149","teacher":"Савин В.Н."},{"n":4,"start":"12:40","end":"14:00","subject":"Основы рос. гос.","type":"практика","room":"150","teacher":"Безрученко Д.А."},{"n":5,"start":"14:10","end":"15:30","subject":"Иностранный язык","type":"практика","teacher":"Семерджиди В.Н."}]},{"date":"2026-12-22","week_no":17,"parity":"odd","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Дискретная мат.","type":"лекция","room":"131","teacher":"Костенко К.И."},{"n":2,"start":"09:30","end":"10:50","subject":"Матан","type":"лекция","room":"131","teacher":"Чубырь Н.О."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"практика","room":"100С","teacher":"Кобыльская Н.Ю."}]},{"date":"2026-12-23","week_no":17,"parity":"odd","lessons":[{"n":2,"start":"09:30","end":"10:50","subject":"Программирование","type":"практика","room":"105","teacher":"Макеева Е.Е."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"лекция","room":"131","teacher":"Пелипенко Е.Ю."},{"n":4,"start":"12:40","end":"14:00","subject":"Дискретная мат.","type":"практика","room":"147","teacher":"Костенко К.И."},{"n":5,"start":"14:10","end":"15:30","subject":"Физра (эл.)","type":"лекция","variant":"1"},{"n":5,"start":"14:10","end":"15:30","subject":"Физкультура","type":"лекция","variant":"2"}]},{"date":"2026-12-24","week_no":17,"parity":"odd","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Матан","type":"лаборатория","room":"149","teacher":"Савин В.Н."},{"n":2,"start":"09:30","end":"10:50","subject":"Введение в спец.","type":"лаборатория","room":"1076","teacher":"Акиньшина В.А."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"лекция","room":"131","teacher":"Пелипенко Е.Ю.","variant":"1"},{"n":3,"start":"11:10","end":"12:30","subject":"Введение в спец.","type":"лекция","room":"131","teacher":"Коваленко А.В.","variant":"2"},{"n":4,"start":"12:40","end":"14:00","subject":"Программирование","type":"лекция","room":"131","teacher":"Добровольская Н.Ю."}]},{"date":"2026-12-25","week_no":17,"parity":"odd","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Программирование","type":"лекция","room":"131","teacher":"Добровольская Н.Ю.","variant":"1"},{"n":1,"start":"08:00","end":"09:20","subject":"Основы рос. гос.","type":"лекция","room":"131","teacher":"Капшук А.Ю.","variant":"2"},{"n":2,"start":"09:30","end":"10:50","subject":"Дискретная мат.","type":"лекция","room":"131","teacher":"Костенко К.И.","variant":"1"},{"n":2,"start":"09:30","end":"10:50","subject":"Матан","type":"лекция","room":"131","teacher":"Чубырь Н.О.","variant":"2"},{"n":3,"start":"11:10","end":"12:30","subject":"Программирование","type":"практика","room":"106а","teacher":"Макеева Е.Е."},{"n":4,"start":"12:40","end":"14:00","subject":"Алгебра и анг.","type":"практика","room":"133","teacher":"Кобыльская Н.Ю."}]},{"date":"2026-12-26","week_no":17,"parity":"odd","lessons":[{"n":3,"start":"11:10","end":"12:30","subject":"Матан","type":"лаборатория","room":"149","teacher":"Савин В.Н."},{"n":4,"start":"12:40","end":"14:00","subject":"Основы рос. гос.","type":"практика","room":"150","teacher":"Безрученко Д.А."},{"n":5,"start":"14:10","end":"15:30","subject":"Иностранный язык","type":"практика","teacher":"Семерджиди В.Н."}]},{"date":"2026-12-29","week_no":18,"parity":"even","lessons":[{"n":1,"start":"08:00","end":"09:20","subject":"Дискретная мат.","type":"лекция","room":"131","teacher":"Костенко К.И."},{"n":2,"start":"09:30","end":"10:50","subject":"Матан","type":"лекция","room":"131","teacher":"Чубырь Н.О."},{"n":3,"start":"11:10","end":"12:30","subject":"Алгебра и анг.","type":"практика","room":"100С","teacher":"Кобыльская Н.Ю."}]}]};
 
 const ACCENT = new Color("#0A84FF");
 const ACCENT_SOFT = new Color("#6CB2FF");
@@ -275,17 +280,20 @@ const WARN = new Color("#FFB340");
 
 // ------------------------------------------------------------ данные
 
+/* FileManager.local() быстрее iCloud и не требует синхронизации:
+   в виджете у скрипта всего несколько секунд. */
 function cachePath() {
-  const fm = FileManager.iCloud();
+  const fm = FileManager.local();
   return fm.joinPath(fm.documentsDirectory(), CACHE_FILE);
 }
 
 function readCache() {
   try {
-    const fm = FileManager.iCloud();
+    const fm = FileManager.local();
     const path = cachePath();
     if (!fm.fileExists(path)) return null;
-    return JSON.parse(fm.readString(path));
+    const data = JSON.parse(fm.readString(path));
+    return data && data.days ? data : null;
   } catch (e) {
     return null;
   }
@@ -293,22 +301,57 @@ function readCache() {
 
 function writeCache(data) {
   try {
-    const fm = FileManager.iCloud();
+    const fm = FileManager.local();
     fm.writeString(cachePath(), JSON.stringify(data));
   } catch (e) {
     /* кеш — не критично */
   }
 }
 
+function embeddedData() {
+  return EMBEDDED_FEED && EMBEDDED_FEED.days && EMBEDDED_FEED.days.length ? EMBEDDED_FEED : null;
+}
+
+/**
+ * Цепочка источников. Возвращает { data, source, error, ms }.
+ * timeoutInterval намеренно короткий: iOS отбирает виджет раньше,
+ * чем сработает длинный таймаут, и экран остаётся чёрным.
+ */
 async function loadData() {
-  if (!FEED_URL) throw new Error("Не задан FEED_URL — пересобери виджет: python src/generate.py");
-  const req = new Request(FEED_URL);
-  req.timeoutInterval = 12;
-  req.headers = { "Cache-Control": "no-cache" };
-  const data = await req.loadJSON();
-  if (!data || !data.days) throw new Error("фид пустой");
-  writeCache(data);
-  return data;
+  const started = Date.now();
+
+  if (FEED_URL) {
+    try {
+      const req = new Request(FEED_URL);
+      req.timeoutInterval = 4;
+      req.headers = { "Cache-Control": "no-cache" };
+      const data = await req.loadJSON();
+      if (data && data.days && data.days.length) {
+        writeCache(data);
+        return { data: data, source: "net", ms: Date.now() - started };
+      }
+      throw new Error("пустой фид");
+    } catch (e) {
+      const cached = readCache();
+      if (cached) return { data: cached, source: "cache", error: e, ms: Date.now() - started };
+      const embedded = embeddedData();
+      if (embedded) return { data: embedded, source: "embedded", error: e, ms: Date.now() - started };
+      return { data: null, source: "none", error: e, ms: Date.now() - started };
+    }
+  }
+
+  const cached = readCache();
+  if (cached) return { data: cached, source: "cache", ms: Date.now() - started };
+  const embedded = embeddedData();
+  if (embedded) return { data: embedded, source: "embedded", ms: Date.now() - started };
+  return { data: null, source: "none", ms: Date.now() - started };
+}
+
+function sourceLabel(source) {
+  if (source === "net") return "сеть";
+  if (source === "cache") return "кеш";
+  if (source === "embedded") return "встроенная копия";
+  return "нет данных";
 }
 
 function nextDayWithLessons(data, fromKey) {
@@ -564,15 +607,30 @@ function buildLarge(widget, state, data) {
 
 // ------------------------------------------------------------ сборка
 
+function fatalWidget(message) {
+  const w = new ListWidget();
+  const g = new LinearGradient();
+  g.locations = [0, 1];
+  g.colors = [new Color("#1B1F2A", 1), new Color("#0D1017", 1)];
+  w.backgroundGradient = g;
+  w.setPadding(14, 16, 14, 16);
+  w.addSpacer();
+  const t = w.addText("Пары");
+  t.font = Font.boldSystemFont(14);
+  t.textColor = TEXT;
+  w.addSpacer(4);
+  const s = w.addText(String(message).slice(0, 120));
+  s.font = Font.systemFont(10);
+  s.textColor = MUTED;
+  w.addSpacer();
+  w.refreshAfterDate = new Date(Date.now() + 15 * 60000);
+  return w;
+}
+
 async function main() {
-  let data = null;
-  let error = null;
-  try {
-    data = await loadData();
-  } catch (e) {
-    error = e;
-    data = readCache();
-  }
+  const loaded = await loadData();
+  const data = loaded.data;
+  const error = loaded.error;
 
   const widget = new ListWidget();
   const gradient = new LinearGradient();
@@ -590,6 +648,7 @@ async function main() {
     text(widget, "нажми, чтобы открыть расписание", 10, MUTED);
   } else {
     const state = CORE.build(data);
+    state.offline = loaded.source !== "net";
     const family = config.widgetFamily || "medium";
 
     if (family === "small") buildSmall(widget, state, data);
@@ -611,7 +670,9 @@ async function main() {
     // Запуск из приложения Scriptable: превью + меню.
     const menu = new Alert();
     menu.title = "Пары";
-    menu.message = "Данные: " + (error ? "кеш (сеть недоступна)" : "фид");
+    menu.message =
+      "Данные: " + sourceLabel(loaded.source) + " (" + loaded.ms + " мс)" +
+      (error ? "\nСеть: " + String(error.message || error) : "");
     menu.addAction("Показать виджет (средний)");
     menu.addAction("Показать виджет (большой)");
     menu.addAction("Показать виджет (маленький)");
@@ -627,4 +688,24 @@ async function main() {
   Script.complete();
 }
 
-main();
+/* В виджете любое исключение = чёрный квадрат на домашнем экране.
+   Поэтому ловим всё и в худшем случае рисуем заглушку с текстом ошибки. */
+if (config.runsInWidget) {
+  main().catch((e) => {
+    try {
+      Script.setWidget(fatalWidget(e && e.message ? e.message : e));
+    } catch (e2) {
+      /* совсем плохо — пусть iOS покажет своё */
+    }
+    Script.complete();
+  });
+} else {
+  main().catch(async (e) => {
+    const a = new Alert();
+    a.title = "Ошибка";
+    a.message = String((e && e.stack) || (e && e.message) || e);
+    a.addAction("OK");
+    await a.present();
+    Script.complete();
+  });
+}

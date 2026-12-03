@@ -84,7 +84,6 @@ function makeWidget() {
   w.presentLarge = async () => {};
   return w;
 }
-
 function textOf(node, out = []) {
   if (node.text) out.push(node.text);
   for (const c of node.children) textOf(c, out);
@@ -276,21 +275,40 @@ function run(family, feed) {
     if (DUMP) console.log("   ", texts);
   }
 
-  // без сети: должен быть фолбэк, а не падение
+  // без сети: должен молча уйти на встроенную копию и всё равно нарисовать расписание
   Date.now = () => FIXED;
   try {
     const script = run("medium", null);
     await new Promise((r) => setTimeout(r, 0));
     const texts = textOf(script.widget || new Node2()).join(" | ");
-    if (!texts.includes("Нет данных")) {
+    const black = !texts.trim();
+    const gaveUp = texts.includes("Нет данных");
+    if (black || gaveUp) {
       failed++;
-      console.log("FAIL offline: нет заглушки «Нет данных», текст:", texts);
+      console.log(`FAIL offline: чёрный=${black} сдался=${gaveUp}, текст:`, texts);
     } else {
-      console.log("ok   offline ->", texts);
+      console.log("ok   offline (встроенная копия) ->", texts);
     }
   } catch (e) {
     failed++;
     console.log("FAIL offline:", e.message);
+  }
+
+  // битый фид и отсутствие кеша: скрипт не должен падать, только показать ошибку
+  Date.now = () => FIXED;
+  try {
+    const script = run("medium", { days: null });
+    await new Promise((r) => setTimeout(r, 0));
+    const texts = textOf(script.widget || new Node2()).join(" | ");
+    if (!texts.trim()) {
+      failed++;
+      console.log("FAIL broken feed: виджет пустой");
+    } else {
+      console.log("ok   broken feed ->", texts);
+    }
+  } catch (e) {
+    failed++;
+    console.log("FAIL broken feed:", e.message);
   }
 
   Date.now = realNow;

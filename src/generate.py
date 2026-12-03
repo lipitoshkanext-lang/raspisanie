@@ -422,8 +422,46 @@ def build_preview_page(cfg: dict, days: list[dict], today: date) -> str:
     )
 
 
-def build_widget_script(cfg: dict) -> tuple[str, list[str]]:
-    """Склеивает ядро и шаблон виджета в один файл для Scriptable."""
+def build_embedded_feed(cfg: dict, days: list[dict], today: date, horizon: int = 21) -> dict:
+    """Компактная копия расписания для виджета.
+
+    Виджету нужны только ближайшие дни и минимум полей: полный фид весит ~170 КБ,
+    а такой огрызок — единицы килобайт. Он же уходит в сеть как schedule.min.json
+    и встраивается в скрипт как страховка на случай, если сети нет.
+    """
+    meta = cfg["meta"]
+    out_days = []
+    for day in days:
+        if day["date"] < today:
+            continue
+        if len(out_days) >= horizon:
+            break
+        out_days.append({
+            "date": day["date"].isoformat(),
+            "week_no": day["week_no"],
+            "parity": day["parity"],
+            "lessons": [
+                {k: ls[k] for k in ("n", "start", "end", "subject", "type", "room",
+                                    "teacher", "variant", "flags")
+                 if ls.get(k) not in ("", None, [])}
+                for ls in day["lessons"]
+            ],
+        })
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "meta": {
+            "timezone": meta["timezone"],
+            "utc_offset": meta.get("utc_offset", "+03:00"),
+            "group": meta.get("group", ""),
+            "my_variant": meta.get("my_variant"),
+        },
+        "today": today.isoformat(),
+        "days": out_days,
+    }
+
+
+def build_widget_script(cfg: dict, embedded: dict) -> tuple[str, list[str]]:
+    """Склеивает ядро, шаблон виджета и встроенную копию фида в один файл для Scriptable."""
     core = read(ROOT / "src" / "widget" / "core.js")
     template = read(ROOT / "src" / "widget" / "widget.js")
     notes: list[str] = []
@@ -431,16 +469,24 @@ def build_widget_script(cfg: dict) -> tuple[str, list[str]]:
     feed_url = (cfg["meta"].get("feed_url") or "").strip()
     day_page = ""
     if feed_url:
-        day_page = feed_url.rsplit("/", 1)[0] + "/day.html"
+        base = feed_url.rsplit("/", 1)[0]
+        day_page = base + "/day.html"
+        # виджету — компактная версия: 176 КБ не успевают скачаться за отведённое время
+        feed_url = base + "/schedule.min.json"
     else:
         notes.append(
             "FEED_URL пустой: впиши адрес фида в config/schedule.json -> meta.feed_url "
-            "и пересобери, иначе виджет покажет «Нет данных»"
+            "и пересобери, иначе виджет будет жить только на встроенной копии"
         )
+
+    # Встроенная копия: страховка от «чёрного виджета», когда сеть недоступна
+    # или iOS обрывает скрипт раньше ответа GitHub.
+    embedded_literal = json.dumps(embedded, ensure_ascii=False, separators=(",", ":"))
 
     script = (
         template
         .replace("//{{CORE}}", core)
+        .replace("/*{{EMBEDDED}}*/null", embedded_literal)
         .replace("{{FEED_URL}}", feed_url)
         .replace("{{DAY_PAGE}}", day_page)
     )
@@ -506,9 +552,11 @@ def verify_assets(day_html: str, widget_js: str) -> list[str]:
     if "var CORE" not in widget_js:
         problems.append("widget: ядро не встроено")
     for name, text in (("day.html", day_html), ("widget", widget_js)):
-        for leftover in ("{{FEED_URL}}", "{{DAY_PAGE}}", "{{GROUP}}"):
+        for leftover in ("{{FEED_URL}}", "{{DAY_PAGE}}", "{{GROUP}}", "{{EMBEDDED}}"):
             if leftover in text:
                 problems.append(f"{name}: остался плейсхолдер {leftover}")
+    if "const EMBEDDED_FEED = null" in widget_js:
+        problems.append("widget: не встроена копия расписания (виджет будет чёрным без сети)")
     return problems
 
 
@@ -544,10 +592,15 @@ def main() -> int:
 
     day_html = build_day_page(cfg)
     preview_html = build_preview_page(cfg, days, today)
-    widget_js, notes = build_widget_script(cfg)
+    feed_json = render_json(cfg, days, today)
+    embedded = build_embedded_feed(cfg, days, today)
+    widget_js, notes = build_widget_script(cfg, embedded)
 
     (out_dir / "schedule.ics").write_text(ics_text, encoding="utf-8", newline="")
-    (out_dir / "schedule.json").write_text(render_json(cfg, days, today), encoding="utf-8")
+    (out_dir / "schedule.json").write_text(feed_json, encoding="utf-8")
+    (out_dir / "schedule.min.json").write_text(
+        json.dumps(embedded, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
     (out_dir / "preview.txt").write_text(render_preview(days, today), encoding="utf-8")
     (out_dir / "preview.html").write_text(preview_html, encoding="utf-8")
     (out_dir / "day.html").write_text(day_html, encoding="utf-8")
@@ -557,7 +610,7 @@ def main() -> int:
     events = ics_text.count("BEGIN:VEVENT")
 
     print(f"событий в .ics: {events}, дней с парами: {len(days)}")
-    print(f"public/: schedule.ics, schedule.json, day.html, preview.html, preview.txt")
+    print("public/: schedule.ics, schedule.json, schedule.min.json, day.html, preview.html, preview.txt")
     print(f"dist/:   raspisanie.js ({len(widget_js)} символов) — файл для Scriptable")
     for note in notes:
         print(f"[!] {note}")

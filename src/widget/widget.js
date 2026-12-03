@@ -2,7 +2,8 @@
  * Виджет «Пары» для Scriptable (iPhone, без Mac и без Xcode).
  *
  * Что делает:
- *   1. Тянет schedule.json с твоего фида (или берёт копию из кеша, если сети нет).
+ *   1. Берёт данные: сеть (короткий таймаут) -> локальный кеш -> встроенная копия.
+ *      Поэтому виджет рисует пары даже без интернета и никогда не висит чёрным.
  *   2. Сам считает по текущему времени, какая пара идёт сейчас и сколько до конца.
  *   3. Просит iOS перерисовать себя ровно на границе пары (refreshAfterDate).
  *   4. По нажатию открывает полное расписание на сегодня (day.html).
@@ -16,6 +17,10 @@ const FEED_URL = "{{FEED_URL}}";
 const DAY_PAGE = "{{DAY_PAGE}}";
 const CACHE_FILE = "raspisanie-cache.json";
 
+/* Встроенная копия расписания на момент сборки: страховка, если сети нет.
+   Обновляется командой python src/generate.py. */
+const EMBEDDED_FEED = /*{{EMBEDDED}}*/null;
+
 const ACCENT = new Color("#0A84FF");
 const ACCENT_SOFT = new Color("#6CB2FF");
 const MUTED = new Color("#8B93A7");
@@ -24,17 +29,20 @@ const WARN = new Color("#FFB340");
 
 // ------------------------------------------------------------ данные
 
+/* FileManager.local() быстрее iCloud и не требует синхронизации:
+   в виджете у скрипта всего несколько секунд. */
 function cachePath() {
-  const fm = FileManager.iCloud();
+  const fm = FileManager.local();
   return fm.joinPath(fm.documentsDirectory(), CACHE_FILE);
 }
 
 function readCache() {
   try {
-    const fm = FileManager.iCloud();
+    const fm = FileManager.local();
     const path = cachePath();
     if (!fm.fileExists(path)) return null;
-    return JSON.parse(fm.readString(path));
+    const data = JSON.parse(fm.readString(path));
+    return data && data.days ? data : null;
   } catch (e) {
     return null;
   }
@@ -42,22 +50,57 @@ function readCache() {
 
 function writeCache(data) {
   try {
-    const fm = FileManager.iCloud();
+    const fm = FileManager.local();
     fm.writeString(cachePath(), JSON.stringify(data));
   } catch (e) {
     /* кеш — не критично */
   }
 }
 
+function embeddedData() {
+  return EMBEDDED_FEED && EMBEDDED_FEED.days && EMBEDDED_FEED.days.length ? EMBEDDED_FEED : null;
+}
+
+/**
+ * Цепочка источников. Возвращает { data, source, error, ms }.
+ * timeoutInterval намеренно короткий: iOS отбирает виджет раньше,
+ * чем сработает длинный таймаут, и экран остаётся чёрным.
+ */
 async function loadData() {
-  if (!FEED_URL) throw new Error("Не задан FEED_URL — пересобери виджет: python src/generate.py");
-  const req = new Request(FEED_URL);
-  req.timeoutInterval = 12;
-  req.headers = { "Cache-Control": "no-cache" };
-  const data = await req.loadJSON();
-  if (!data || !data.days) throw new Error("фид пустой");
-  writeCache(data);
-  return data;
+  const started = Date.now();
+
+  if (FEED_URL) {
+    try {
+      const req = new Request(FEED_URL);
+      req.timeoutInterval = 4;
+      req.headers = { "Cache-Control": "no-cache" };
+      const data = await req.loadJSON();
+      if (data && data.days && data.days.length) {
+        writeCache(data);
+        return { data: data, source: "net", ms: Date.now() - started };
+      }
+      throw new Error("пустой фид");
+    } catch (e) {
+      const cached = readCache();
+      if (cached) return { data: cached, source: "cache", error: e, ms: Date.now() - started };
+      const embedded = embeddedData();
+      if (embedded) return { data: embedded, source: "embedded", error: e, ms: Date.now() - started };
+      return { data: null, source: "none", error: e, ms: Date.now() - started };
+    }
+  }
+
+  const cached = readCache();
+  if (cached) return { data: cached, source: "cache", ms: Date.now() - started };
+  const embedded = embeddedData();
+  if (embedded) return { data: embedded, source: "embedded", ms: Date.now() - started };
+  return { data: null, source: "none", ms: Date.now() - started };
+}
+
+function sourceLabel(source) {
+  if (source === "net") return "сеть";
+  if (source === "cache") return "кеш";
+  if (source === "embedded") return "встроенная копия";
+  return "нет данных";
 }
 
 function nextDayWithLessons(data, fromKey) {
@@ -313,15 +356,30 @@ function buildLarge(widget, state, data) {
 
 // ------------------------------------------------------------ сборка
 
+function fatalWidget(message) {
+  const w = new ListWidget();
+  const g = new LinearGradient();
+  g.locations = [0, 1];
+  g.colors = [new Color("#1B1F2A", 1), new Color("#0D1017", 1)];
+  w.backgroundGradient = g;
+  w.setPadding(14, 16, 14, 16);
+  w.addSpacer();
+  const t = w.addText("Пары");
+  t.font = Font.boldSystemFont(14);
+  t.textColor = TEXT;
+  w.addSpacer(4);
+  const s = w.addText(String(message).slice(0, 120));
+  s.font = Font.systemFont(10);
+  s.textColor = MUTED;
+  w.addSpacer();
+  w.refreshAfterDate = new Date(Date.now() + 15 * 60000);
+  return w;
+}
+
 async function main() {
-  let data = null;
-  let error = null;
-  try {
-    data = await loadData();
-  } catch (e) {
-    error = e;
-    data = readCache();
-  }
+  const loaded = await loadData();
+  const data = loaded.data;
+  const error = loaded.error;
 
   const widget = new ListWidget();
   const gradient = new LinearGradient();
@@ -339,6 +397,7 @@ async function main() {
     text(widget, "нажми, чтобы открыть расписание", 10, MUTED);
   } else {
     const state = CORE.build(data);
+    state.offline = loaded.source !== "net";
     const family = config.widgetFamily || "medium";
 
     if (family === "small") buildSmall(widget, state, data);
@@ -360,7 +419,9 @@ async function main() {
     // Запуск из приложения Scriptable: превью + меню.
     const menu = new Alert();
     menu.title = "Пары";
-    menu.message = "Данные: " + (error ? "кеш (сеть недоступна)" : "фид");
+    menu.message =
+      "Данные: " + sourceLabel(loaded.source) + " (" + loaded.ms + " мс)" +
+      (error ? "\nСеть: " + String(error.message || error) : "");
     menu.addAction("Показать виджет (средний)");
     menu.addAction("Показать виджет (большой)");
     menu.addAction("Показать виджет (маленький)");
@@ -376,4 +437,24 @@ async function main() {
   Script.complete();
 }
 
-main();
+/* В виджете любое исключение = чёрный квадрат на домашнем экране.
+   Поэтому ловим всё и в худшем случае рисуем заглушку с текстом ошибки. */
+if (config.runsInWidget) {
+  main().catch((e) => {
+    try {
+      Script.setWidget(fatalWidget(e && e.message ? e.message : e));
+    } catch (e2) {
+      /* совсем плохо — пусть iOS покажет своё */
+    }
+    Script.complete();
+  });
+} else {
+  main().catch(async (e) => {
+    const a = new Alert();
+    a.title = "Ошибка";
+    a.message = String((e && e.stack) || (e && e.message) || e);
+    a.addAction("OK");
+    await a.present();
+    Script.complete();
+  });
+}
