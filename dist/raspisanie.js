@@ -263,8 +263,8 @@ var CORE = (function () {
 if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
 
 
-const FEED_URL = "";
-const DAY_PAGE = "";
+const FEED_URL = "https://lipitoshkanext-lang.github.io/raspisanie/schedule.json";
+const DAY_PAGE = "https://lipitoshkanext-lang.github.io/raspisanie/day.html";
 const CACHE_FILE = "raspisanie-cache.json";
 
 const ACCENT = new Color("#0A84FF");

@@ -10,7 +10,7 @@
     "parity_anchor": "odd",
     "my_subgroup": null,
     "my_variant": "1",
-    "feed_url": ""
+    "feed_url": "https://lipitoshkanext-lang.github.io/raspisanie/schedule.json"
   },
 
   "_note_grid": "Сетка звонков с сайта: 9 пар.",
