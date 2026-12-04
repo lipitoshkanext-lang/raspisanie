@@ -64,8 +64,9 @@ class Node2 {
   rightAlignText() {
     this.right = true;
   }
-  lineLimit() {}
-  minimumScaleFactor() {}
+  // ВАЖНО: lineLimit и minimumScaleFactor в Scriptable — свойства, а не методы.
+  // Здесь они намеренно НЕ объявлены: вызов t.lineLimit(1) должен падать,
+  // как падал на реальном iPhone.
   set size(v) {
     this._size = v;
   }
@@ -233,13 +234,15 @@ function run(family, feed) {
   const feed = JSON.parse(fs.readFileSync(path.join(ROOT, "public", "schedule.json"), "utf8"));
   const realNow = Date.now;
 
-  // 3 декабря 2026, 11:20 МСК — идёт 3 пара (вариант 1: «Алгебра и анг.»)
+  // 3 декабря 2026 (четверг, неделя 14 = знаменатель), 11:20 МСК — идёт 3 пара.
+  // По знаменателю это «Введение в специальность» (Коваленко), а не «Алгебра»:
+  // двойные записи делятся по неделям, а не по подгруппам.
   const FIXED = Date.UTC(2026, 11, 3, 8, 20, 0);
 
   const cases = [
-    { family: "small", now: FIXED, expect: ["Алгебра и анг."] },
-    { family: "medium", now: FIXED, expect: ["Алгебра и анг.", "11:10–12:30"] },
-    { family: "large", now: FIXED, expect: ["Алгебра и анг.", "Программирование"] },
+    { family: "small", now: FIXED, expect: ["Введение в спец."] },
+    { family: "medium", now: FIXED, expect: ["Введение в спец.", "11:10–12:30"] },
+    { family: "large", now: FIXED, expect: ["Введение в спец.", "Программирование"] },
     { family: "medium", now: Date.UTC(2026, 11, 3, 6, 0, 0), expect: ["Матан"] }, // 09:00 — 1 пара
     { family: "medium", now: Date.UTC(2026, 11, 3, 6, 25, 0), expect: ["через"] }, // 09:25 — перерыв
     { family: "medium", now: Date.UTC(2026, 11, 5, 15, 0, 0), expect: ["Пар нет"] }, // суббота вечер
@@ -273,6 +276,52 @@ function run(family, feed) {
     }
 
     if (DUMP) console.log("   ", texts);
+  }
+
+  // Вторая неделя (числитель) должна давать другой предмет на той же паре.
+  Date.now = () => Date.UTC(2026, 11, 10, 8, 20, 0); // 10 декабря, четверг, неделя 15
+  try {
+    const script = run("medium", feed);
+    await new Promise((r) => setTimeout(r, 0));
+    const joined = textOf(script.widget || new Node2()).join(" | ");
+    if (!joined.includes("Алгебра и анг.")) {
+      failed++;
+      console.log("FAIL числитель: ожидалась «Алгебра и анг.», есть:", joined);
+    } else {
+      console.log("ok   числитель @ 10.12 11:20 ->", joined.slice(0, 80));
+    }
+  } catch (e) {
+    failed++;
+    console.log("FAIL числитель:", e.message);
+  }
+
+  // Листание на другой день не должно давать «идёт сейчас».
+  try {
+    const CORE = require(path.join(ROOT, "src", "widget", "core.js"));
+    const now = {
+      key: "2026-12-03", minutes: 11 * 60 + 20, wd: 3, d: 3, mo: 12, y: 2026,
+    };
+    const future = CORE.build(feed, { now: now, date: "2026-12-04" });
+    const past = CORE.build(feed, { now: now, date: "2026-12-02" });
+    const today = CORE.build(feed, { now: now, date: "2026-12-03" });
+
+    const problems = [];
+    if (future.current || future.next) problems.push("будущий день показывает текущую/следующую пару");
+    if (past.current || past.next) problems.push("прошлый день показывает текущую/следующую пару");
+    if (future.isToday !== false) problems.push("isToday неверен для будущего");
+    if (today.isToday !== true) problems.push("isToday неверен для сегодня");
+    if (!today.current) problems.push("сегодня не определилась текущая пара");
+    if (future.parts.minutes !== -1) problems.push("у будущего дня не сброшены минуты");
+
+    if (problems.length) {
+      failed++;
+      console.log("FAIL листание дней:", problems.join("; "));
+    } else {
+      console.log("ok   листание дней: «сейчас» только для сегодня");
+    }
+  } catch (e) {
+    failed++;
+    console.log("FAIL листание дней:", e.message);
   }
 
   // без сети: должен молча уйти на встроенную копию и всё равно нарисовать расписание

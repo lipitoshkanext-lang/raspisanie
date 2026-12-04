@@ -191,6 +191,46 @@ class TestVariants(unittest.TestCase):
         self.assertEqual(generate.verify(ics), [])
 
 
+class TestParityDoubles(unittest.TestCase):
+    """Двойные записи на одной паре делятся по неделям: числитель / знаменатель."""
+
+    def make(self, **meta):
+        c = cfg()
+        c["meta"].update(meta)
+        c["meta"]["semester_end"] = "2026-09-24"
+        c["weekdays"]["thu"] = [
+            {"n": 2, "subject": "m", "room": "410", "parity": "odd"},
+            {"n": 2, "subject": "m", "room": "411", "parity": "even"},
+        ]
+        return c
+
+    def test_odd_week_shows_only_odd_entry(self):
+        days = {d["date"]: d for d in generate.build_lessons(self.make())}
+        lessons = days[date(2026, 9, 3)]["lessons"]  # неделя 1 — числитель
+        self.assertEqual(len(lessons), 1)
+        self.assertEqual(lessons[0]["room"], "410")
+
+    def test_even_week_shows_only_even_entry(self):
+        days = {d["date"]: d for d in generate.build_lessons(self.make())}
+        lessons = days[date(2026, 9, 10)]["lessons"]  # неделя 2 — знаменатель
+        self.assertEqual(len(lessons), 1)
+        self.assertEqual(lessons[0]["room"], "411")
+
+    def test_no_day_has_both_entries(self):
+        for day in generate.build_lessons(self.make()):
+            rooms = [ls["room"] for ls in day["lessons"]]
+            self.assertEqual(len(rooms), len(set(rooms)), f"{day['date']}: две пары на одном месте")
+
+    def test_two_any_entries_still_error(self):
+        c = self.make()
+        c["weekdays"]["thu"] = [
+            {"n": 2, "subject": "m", "room": "410"},
+            {"n": 2, "subject": "m", "room": "411"},
+        ]
+        with self.assertRaises(ValueError):
+            generate.build_lessons(c)
+
+
 class TestWeeks(unittest.TestCase):
     def test_week_numbering_starts_from_monday_of_start_week(self):
         c = cfg()
@@ -270,6 +310,28 @@ class TestShippedConfig(unittest.TestCase):
             for ls in lessons:
                 self.assertIn(ls["n"], grid, f"{day}: пары {ls['n']} нет в сетке")
                 self.assertIn(ls["subject"], c["subjects"], f"{day}: неизвестный предмет")
+
+    def test_shipped_config_has_no_duplicate_slots(self):
+        """В расписании К312/2 двойные записи должны быть разведены по чётности недели."""
+        c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
+        seen = {}
+        for day, lessons in c["weekdays"].items():
+            for ls in lessons:
+                key = (day, ls["n"], ls.get("parity", "any"))
+                self.assertNotIn(key, seen, f"{day} пара {ls['n']}: дубль без разведения по неделям")
+                seen[key] = ls["subject"]
+
+    def test_shipped_config_matches_current_week(self):
+        """4 декабря 2026 — пятница недели 14 (знаменатель): должны быть пары знаменателя."""
+        c = json.loads((ROOT / "config" / "schedule.json").read_text(encoding="utf-8"))
+        days = {d["date"]: d for d in generate.build_lessons(c)}
+        friday = days[date(2026, 12, 4)]
+        self.assertEqual(friday["parity"], "even")
+        subjects = {ls["n"]: ls["subject"] for ls in friday["lessons"]}
+        self.assertEqual(subjects[1], "Основы рос. гос.")   # нижняя запись — знаменатель
+        self.assertEqual(subjects[2], "Матан")
+        self.assertEqual(subjects[3], "Программирование")
+        self.assertEqual(subjects[4], "Алгебра и анг.")
 
 
 if __name__ == "__main__":

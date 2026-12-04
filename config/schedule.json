@@ -9,7 +9,7 @@
     "semester_end": "2026-12-29",
     "parity_anchor": "odd",
     "my_subgroup": null,
-    "my_variant": "1",
+    "my_variant": null,
     "feed_url": "https://lipitoshkanext-lang.github.io/raspisanie/schedule.json"
   },
 
@@ -38,7 +38,7 @@
     "english":  { "name": "Иностранный язык", "short": "Иностранный язык" }
   },
 
-  "_note_variants": "Пара, у которой в расписании две записи одновременно (вар. 1 — верхняя, вар. 2 — нижняя). Какую показывать — задаёт meta.my_variant.",
+  "_note_variants": "Двойные записи на одной паре — это деление по неделям: верхняя запись = числитель (parity odd), нижняя = знаменатель (parity even). В конкретный день показывается только одна.",
   "weekdays": {
     "mon": [],
 
@@ -52,23 +52,23 @@
       { "n": 2, "subject": "prog", "type": "практика", "room": "105", "teacher": "Макеева Е.Е." },
       { "n": 3, "subject": "algebra", "type": "лекция", "room": "131", "teacher": "Пелипенко Е.Ю." },
       { "n": 4, "subject": "dm", "type": "практика", "room": "147", "teacher": "Костенко К.И." },
-      { "n": 5, "subject": "fizra_el", "type": "лекция", "variant": "1" },
-      { "n": 5, "subject": "fizra", "type": "лекция", "variant": "2" }
+      { "n": 5, "subject": "fizra_el", "type": "лекция", "parity": "odd" },
+      { "n": 5, "subject": "fizra", "type": "лекция", "parity": "even" }
     ],
 
     "thu": [
       { "n": 1, "subject": "matan", "type": "лаборатория", "room": "149", "teacher": "Савин В.Н." },
       { "n": 2, "subject": "vved", "type": "лаборатория", "room": "1076", "teacher": "Акиньшина В.А." },
-      { "n": 3, "subject": "algebra", "type": "лекция", "room": "131", "teacher": "Пелипенко Е.Ю.", "variant": "1" },
-      { "n": 3, "subject": "vved", "type": "лекция", "room": "131", "teacher": "Коваленко А.В.", "variant": "2" },
+      { "n": 3, "subject": "algebra", "type": "лекция", "room": "131", "teacher": "Пелипенко Е.Ю.", "parity": "odd" },
+      { "n": 3, "subject": "vved", "type": "лекция", "room": "131", "teacher": "Коваленко А.В.", "parity": "even" },
       { "n": 4, "subject": "prog", "type": "лекция", "room": "131", "teacher": "Добровольская Н.Ю." }
     ],
 
     "fri": [
-      { "n": 1, "subject": "prog", "type": "лекция", "room": "131", "teacher": "Добровольская Н.Ю.", "variant": "1" },
-      { "n": 1, "subject": "osrg", "type": "лекция", "room": "131", "teacher": "Капшук А.Ю.", "variant": "2" },
-      { "n": 2, "subject": "dm", "type": "лекция", "room": "131", "teacher": "Костенко К.И.", "variant": "1" },
-      { "n": 2, "subject": "matan", "type": "лекция", "room": "131", "teacher": "Чубырь Н.О.", "variant": "2" },
+      { "n": 1, "subject": "prog", "type": "лекция", "room": "131", "teacher": "Добровольская Н.Ю.", "parity": "odd" },
+      { "n": 1, "subject": "osrg", "type": "лекция", "room": "131", "teacher": "Капшук А.Ю.", "parity": "even" },
+      { "n": 2, "subject": "dm", "type": "лекция", "room": "131", "teacher": "Костенко К.И.", "parity": "odd" },
+      { "n": 2, "subject": "matan", "type": "лекция", "room": "131", "teacher": "Чубырь Н.О.", "parity": "even" },
       { "n": 3, "subject": "prog", "type": "практика", "room": "106а", "teacher": "Макеева Е.Е." },
       { "n": 4, "subject": "algebra", "type": "практика", "room": "133", "teacher": "Кобыльская Н.Ю." }
     ],

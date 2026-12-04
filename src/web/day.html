@@ -212,7 +212,7 @@ function render() {
     for (var i = 0; i < lessons.length; i++) {
       var l = lessons[i];
       var isCurrent = !!state.current && state.current.n === l.n && state.current.start === l.start;
-      var isPast = !isCurrent && CORE.parseHM(l.end) <= now.minutes && OFFSET_DAYS <= 0;
+      var isPast = !isCurrent && state.isToday && CORE.parseHM(l.end) <= now.minutes;
       var cls = 'row' + (isCurrent ? ' current' : isPast ? ' past' : '');
       var badges = (l.flags || []).map(function (f) {
         return '<span class="badge">' + esc(f) + '</span>';
@@ -221,19 +221,11 @@ function render() {
 
       var meta = [l.type, l.room ? 'ауд. ' + l.room : '', l.teacher].filter(Boolean).join(' · ');
 
-      var alt = '';
-      var alts = (state.alternatives || []).filter(function (a) { return a.n === l.n; });
-      if (alts.length) {
-        alt = '<div class="alt">или: ' + alts.map(function (a) {
-          return esc(a.subject) + (a.teacher ? ' (' + esc(a.teacher) + ')' : '');
-        }).join(', ') + '</div>';
-      }
-
       html += '<div class="' + cls + '">' +
         '<div class="num">' + l.n + '</div>' +
         '<div class="body">' +
           '<div class="subject">' + esc(l.subject) + badges + '</div>' +
-          '<div class="meta">' + esc(meta) + '</div>' + alt +
+          '<div class="meta">' + esc(meta) + '</div>' +
         '</div>' +
         '<div class="time">' + l.start + '<br>' + l.end + '</div>' +
       '</div>';

@@ -121,7 +121,8 @@ function text(container, value, size, color, weight) {
       ? Font.mediumSystemFont(size)
       : Font.systemFont(size);
   t.textColor = color;
-  t.lineLimit(1);
+  // В Scriptable lineLimit и minimumScaleFactor — свойства, а не методы.
+  t.lineLimit = 1;
   t.minimumScaleFactor = 0.75;
   return t;
 }

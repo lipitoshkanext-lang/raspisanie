@@ -251,22 +251,30 @@ var CORE = (function () {
   /**
    * Состояние на момент now (минуты от полуночи):
    * current — идёт сейчас, next — ближайшая впереди, prev — только что закончилась.
+   *
+   * nowMinutes === null означает «это не сегодня»: тогда никакая пара не может
+   * быть текущей или следующей — иначе при листании дней всё подсвечивалось бы
+   * как «сейчас».
    */
   function stateFor(lessons, nowMinutes) {
+    var hasNow = nowMinutes !== null && nowMinutes !== undefined && nowMinutes >= 0;
     var current = null, next = null, prev = null;
-    for (var i = 0; i < lessons.length; i++) {
-      var l = lessons[i];
-      var s = parseHM(l.start), e = parseHM(l.end);
-      if (nowMinutes >= s && nowMinutes < e) current = l;
-      else if (nowMinutes < s && next === null) next = l;
-      if (nowMinutes >= e) prev = l;
+    if (hasNow) {
+      for (var i = 0; i < lessons.length; i++) {
+        var l = lessons[i];
+        var s = parseHM(l.start), e = parseHM(l.end);
+        if (nowMinutes >= s && nowMinutes < e) current = l;
+        else if (nowMinutes < s && next === null) next = l;
+        if (nowMinutes >= e) prev = l;
+      }
     }
     var state = {
       lessons: lessons,
       current: current,
       next: next,
       prev: prev,
-      finished: !current && !next,
+      hasNow: hasNow,
+      finished: hasNow && !current && !next,
       progress: 0,
       minutesLeft: 0,
       minutesToNext: 0
@@ -330,10 +338,12 @@ var CORE = (function () {
     var key = options.date || now.key;
     var day = findDay(data, key);
     var parts = parseKey(key);
-    // минуты от полуночи осмысленны только для «сегодня»
-    parts.minutes = key === now.key ? now.minutes : -1;
+    // «сейчас» существует только для сегодняшнего дня: иначе при листании
+    // на завтрашний день любая пара подсвечивалась бы как идущая.
+    var isToday = key === now.key;
+    parts.minutes = isToday ? now.minutes : -1;
     var lessons = lessonsFor(day, variant);
-    var state = stateFor(lessons, now.minutes);
+    var state = stateFor(lessons, isToday ? now.minutes : null);
     state.now = now;
     state.utcOffset = offset;
     state.day = day;
@@ -341,7 +351,7 @@ var CORE = (function () {
     state.variant = variant;
     state.alternatives = alternativesFor(day, variant);
     state.group = (data && data.meta && data.meta.group) || '';
-    state.isToday = key === now.key;
+    state.isToday = isToday;
     return state;
   }
 
@@ -463,7 +473,7 @@ function render() {
     for (var i = 0; i < lessons.length; i++) {
       var l = lessons[i];
       var isCurrent = !!state.current && state.current.n === l.n && state.current.start === l.start;
-      var isPast = !isCurrent && CORE.parseHM(l.end) <= now.minutes && OFFSET_DAYS <= 0;
+      var isPast = !isCurrent && state.isToday && CORE.parseHM(l.end) <= now.minutes;
       var cls = 'row' + (isCurrent ? ' current' : isPast ? ' past' : '');
       var badges = (l.flags || []).map(function (f) {
         return '<span class="badge">' + esc(f) + '</span>';
@@ -472,19 +482,11 @@ function render() {
 
       var meta = [l.type, l.room ? 'ауд. ' + l.room : '', l.teacher].filter(Boolean).join(' · ');
 
-      var alt = '';
-      var alts = (state.alternatives || []).filter(function (a) { return a.n === l.n; });
-      if (alts.length) {
-        alt = '<div class="alt">или: ' + alts.map(function (a) {
-          return esc(a.subject) + (a.teacher ? ' (' + esc(a.teacher) + ')' : '');
-        }).join(', ') + '</div>';
-      }
-
       html += '<div class="' + cls + '">' +
         '<div class="num">' + l.n + '</div>' +
         '<div class="body">' +
           '<div class="subject">' + esc(l.subject) + badges + '</div>' +
-          '<div class="meta">' + esc(meta) + '</div>' + alt +
+          '<div class="meta">' + esc(meta) + '</div>' +
         '</div>' +
         '<div class="time">' + l.start + '<br>' + l.end + '</div>' +
       '</div>';
